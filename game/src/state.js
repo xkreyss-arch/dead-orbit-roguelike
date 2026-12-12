@@ -92,7 +92,10 @@ export function totalDeckSize(run) {
   return run.deck.length;
 }
 
-// Shared battlefield geometry: three orbit lanes across the frame.
-export const LANE_Y = [52, 150, 248];
-export const PLAYER_X = 262;
-export const ENEMY_X = 858;
+// Shared battlefield geometry for the 1280x800 frame: three orbit
+// lanes across the arena (above the hand tray), player left, enemies
+// right. Lane centres are 144px apart so sprites, stat plates and
+// intent pills stay large in absolute pixels.
+export const LANE_Y = [140, 284, 428];
+export const PLAYER_X = 330;
+export const ENEMY_X = 880;

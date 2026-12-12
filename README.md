@@ -30,7 +30,7 @@ join the debris field.
 ## Running it
 
 The game is static and fully offline — no network, no assets, all art
-drawn in code on a 1280×480 canvas.
+drawn in code on a 1280×800 canvas.
 
 ```sh
 node serve.ts        # then open http://localhost:8080/

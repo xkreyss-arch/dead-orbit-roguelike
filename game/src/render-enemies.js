@@ -1,4 +1,5 @@
-// render-enemies.js — shaded enemy sprites for DEAD ORBIT: each
+// render-enemies.js — shaded enemy sprites for DEAD ORBIT (v3
+// 1280x800 frame: presentation scale 1.45x, stat plates 128-152px): each
 // kind keeps its silhouette but gains a gradient body, belly shadow,
 // gloss, and character details (eyes with pupils, weapons,
 // antennae, rivets), plus the name+HP stat plate that sits left of
@@ -43,7 +44,7 @@ function shadeBody(ctx, halfHeight, topColor, bottomColor, flash) {
 }
 
 export function drawEnemyShip(ctx, enemy, x, y) {
-  const s = enemy.scale * 1.16; // presentation scale-up; hitbox unchanged
+  const s = enemy.scale * 1.45; // v3 presentation scale-up for the taller frame
   drawGroundShadow(ctx, x, y + 34 * s, 42 * s, 8.5 * s);
   ctx.save();
   ctx.translate(x, y);
@@ -248,60 +249,60 @@ export function drawEnemyShip(ctx, enemy, x, y) {
       drawEnemyEye(ctx, -4, 0, 9);
   }
   ctx.restore();
-  if (enemy.block > 0) drawShieldBadge(ctx, x + 44 * s, y - 34 * s, enemy.block);
+  if (enemy.block > 0) drawShieldBadge(ctx, x + 44 * s, y - 34 * s, enemy.block, 1.3);
 }
 
 // Name + HP as one stat plate left of the sprite: bigger, boxed, and
 // clear of the intent pill above and the lane below (v1's floating
 // name collided with both the pill and the damage number).
 export function drawEnemyStatPlate(ctx, enemy, enemyX) {
-  const spriteY = LANE_Y[enemy.lane] + 16;
+  const spriteY = LANE_Y[enemy.lane];
   const big = enemy.kind === 'mothershipCore' || enemy.kind === 'hunterKiller';
-  const plateW = big ? 128 : 100;
-  const plateH = 50;
-  const plateX = enemyX - (big ? 252 : 188);
-  const plateY = spriteY - plateH / 2 + 2;
+  const plateW = big ? 152 : 128;
+  const plateH = 62;
+  const plateX = enemyX - (big ? 308 : 212);
+  const plateY = spriteY - plateH / 2;
   withDropShadow(ctx, 8, 3, () => {
-    roundedRectPath(ctx, plateX, plateY, plateW, plateH, 11);
+    roundedRectPath(ctx, plateX, plateY, plateW, plateH, 13);
     ctx.fillStyle = verticalGradient(ctx, spriteY, plateH / 2, '#FFFCF2', '#F0E4CB');
     ctx.fill();
   });
-  roundedRectPath(ctx, plateX, plateY, plateW, plateH, 11);
+  roundedRectPath(ctx, plateX, plateY, plateW, plateH, 13);
   ctx.strokeStyle = PALETTE.navy;
   ctx.lineWidth = 3;
   ctx.stroke();
-  const nameSize = fitFontSize(ctx, enemy.name, plateW - 12, 15.5);
-  drawLabel(ctx, enemy.name, plateX + plateW / 2, plateY + 14, nameSize,
+  const nameSize = fitFontSize(ctx, enemy.name, plateW - 14, 18);
+  drawLabel(ctx, enemy.name, plateX + plateW / 2, plateY + 17, nameSize,
     big ? PALETTE.deepRed : PALETTE.navy);
   // thick HP bar inside the plate
-  const barX = plateX + 8;
-  const barW = plateW - 16;
-  const barY = plateY + 26;
-  roundedRectPath(ctx, barX, barY, barW, 17, 8.5);
+  const barX = plateX + 9;
+  const barW = plateW - 18;
+  const barY = plateY + 32;
+  roundedRectPath(ctx, barX, barY, barW, 21, 10.5);
   ctx.fillStyle = 'rgba(20,33,61,0.16)';
   ctx.fill();
   const frac = Math.max(0, enemy.hp / enemy.maxHp);
   if (frac > 0) {
-    roundedRectPath(ctx, barX, barY, Math.max(17, barW * frac), 17, 8.5);
+    roundedRectPath(ctx, barX, barY, Math.max(21, barW * frac), 21, 10.5);
     ctx.fillStyle = frac > 0.35
-      ? verticalGradient(ctx, barY + 8, 9, '#E86A66', '#A82E2B')
-      : verticalGradient(ctx, barY + 8, 9, '#B03A36', '#6E1414');
+      ? verticalGradient(ctx, barY + 10, 11, '#E86A66', '#A82E2B')
+      : verticalGradient(ctx, barY + 10, 11, '#B03A36', '#6E1414');
     ctx.fill();
   }
   ctx.strokeStyle = PALETTE.navy;
   ctx.lineWidth = 2.5;
-  roundedRectPath(ctx, barX, barY, barW, 17, 8.5);
+  roundedRectPath(ctx, barX, barY, barW, 21, 10.5);
   ctx.stroke();
   ctx.save();
-  ctx.font = `bold 15px ${FONT}`;
+  ctx.font = `bold 17px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 4;
   ctx.strokeStyle = 'rgba(20,33,61,0.85)';
   const hpText = `${enemy.hp}/${enemy.maxHp}`;
-  ctx.strokeText(hpText, plateX + plateW / 2, barY + 9);
+  ctx.strokeText(hpText, plateX + plateW / 2, barY + 11);
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(hpText, plateX + plateW / 2, barY + 9);
+  ctx.fillText(hpText, plateX + plateW / 2, barY + 11);
   ctx.restore();
 }
 

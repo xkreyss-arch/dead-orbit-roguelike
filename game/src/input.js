@@ -14,7 +14,7 @@ function canvasPoint(canvas, event) {
   const rect = canvas.getBoundingClientRect();
   return {
     x: (event.clientX - rect.left) * (1280 / rect.width),
-    y: (event.clientY - rect.top) * (480 / rect.height),
+    y: (event.clientY - rect.top) * (800 / rect.height),
   };
 }
 

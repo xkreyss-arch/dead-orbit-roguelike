@@ -4,6 +4,12 @@
 // mission-chart background (nebula wash, dot grid, orbit arcs,
 // small stars) that every screen is painted on. Presentation only;
 // no game state lives here.
+//
+// v3 frame: 1280x800. The arena occupies the top 512px between the
+// left rail (0-156) and the right map rail (1004-1280); the bottom
+// 288px is a full-width hand tray, so cards, intent pills, sprites
+// and map labels are all larger in absolute pixels than the old
+// 1280x480 letterbox allowed.
 
 export const PALETTE = {
   bone: '#F2EAD8', paper: '#FBF6E9', navy: '#14213D', orange: '#FF6B35',
@@ -12,6 +18,14 @@ export const PALETTE = {
 };
 
 export const FONT = 'Arial, Helvetica, sans-serif';
+
+// Frame geometry shared by every render module.
+export const FRAME_W = 1280;
+export const FRAME_H = 800;
+export const LEFT_RAIL_W = 156;
+export const RIGHT_RAIL_X = 1004;
+export const TRAY_Y = 512;
+export const ARENA_CX = (LEFT_RAIL_W + RIGHT_RAIL_X) / 2; // 580
 
 export function roundedRectPath(ctx, x, y, w, h, r) {
   const radius = Math.min(r, w / 2, h / 2);
@@ -43,9 +57,9 @@ export function fitFontSize(ctx, str, maxWidth, startSize) {
   return size;
 }
 
-// Vertical two-stop gradient centred on (cx, cy); used to give hulls,
-// cards and pills a lit top edge and a shaded belly instead of the
-// flat wireframe fills of v1.
+// Vertical two-stop gradient centred on cy; used to give hulls,
+// cards and pills a lit top edge and a shaded belly instead of
+// flat wireframe fills.
 export function verticalGradient(ctx, cy, halfHeight, topColor, bottomColor) {
   const gradient = ctx.createLinearGradient(0, cy - halfHeight, 0, cy + halfHeight);
   gradient.addColorStop(0, topColor);
@@ -82,9 +96,10 @@ export function drawGlossHighlight(ctx, x, y, radiusX, radiusY, alpha = 0.35) {
   ctx.restore();
 }
 
-export function drawShieldBadge(ctx, x, y, value) {
+export function drawShieldBadge(ctx, x, y, value, scale = 1) {
   ctx.save();
   ctx.translate(x, y);
+  ctx.scale(scale, scale);
   const shieldPath = () => {
     ctx.beginPath();
     ctx.moveTo(0, -18);
@@ -112,17 +127,18 @@ export function drawShieldBadge(ctx, x, y, value) {
 }
 
 // --- Mission-chart background -------------------------------------------
-// Bone paper stays light (the anti-lantern identity), but v2 layers a
-// soft nebula wash, orbit arcs, a dot grid and tiny stars over it so
-// the arena reads as a printed star chart with depth, not a blank
+// Bone paper stays light (the anti-lantern identity), layered with a
+// soft nebula wash, orbit arcs, a dot grid and tiny stars so the
+// arena reads as a printed star chart with depth, not a blank
 // wireframe. Everything here is faint enough to never fight the HUD.
 
 function drawNebulaWash(ctx) {
   const washes = [
-    [430, 120, 330, 'rgba(14,124,134,0.13)'],
-    [820, 300, 360, 'rgba(255,107,53,0.10)'],
-    [640, 40, 300, 'rgba(233,180,76,0.13)'],
-    [250, 420, 280, 'rgba(124,92,191,0.08)'],
+    [450, 170, 380, 'rgba(14,124,134,0.13)'],
+    [840, 420, 400, 'rgba(255,107,53,0.10)'],
+    [640, 60, 340, 'rgba(233,180,76,0.13)'],
+    [280, 560, 320, 'rgba(124,92,191,0.08)'],
+    [1080, 700, 300, 'rgba(14,124,134,0.07)'],
   ];
   for (const [x, y, r, color] of washes) {
     const gradient = ctx.createRadialGradient(x, y, 0, x, y, r);
@@ -139,15 +155,15 @@ function drawOrbitArcs(ctx) {
   ctx.lineWidth = 2;
   ctx.setLineDash([3, 9]);
   // concentric arcs sweeping in from the core side (right)
-  for (const r of [210, 320, 440, 570]) {
+  for (const r of [240, 370, 510, 660]) {
     ctx.beginPath();
-    ctx.arc(1010, 166, r, Math.PI * 0.62, Math.PI * 1.42);
+    ctx.arc(1010, 284, r, Math.PI * 0.62, Math.PI * 1.42);
     ctx.stroke();
   }
   // and a smaller family around the player's launch side (left)
-  for (const r of [150, 240]) {
+  for (const r of [180, 290]) {
     ctx.beginPath();
-    ctx.arc(150, 166, r, -Math.PI * 0.42, Math.PI * 0.42);
+    ctx.arc(156, 284, r, -Math.PI * 0.42, Math.PI * 0.42);
     ctx.stroke();
   }
   ctx.setLineDash([]);
@@ -161,9 +177,9 @@ function drawChartStars(ctx) {
     seed = (seed * 1103515245 + 12345) % 2147483648;
     return seed / 2147483648;
   };
-  for (let i = 0; i < 90; i++) {
-    const x = 160 + next() * 830;
-    const y = 8 + next() * 282;
+  for (let i = 0; i < 110; i++) {
+    const x = 166 + next() * 828;
+    const y = 8 + next() * 492;
     const r = 1 + next() * 1.8;
     ctx.fillStyle = `rgba(20,33,61,${0.16 + next() * 0.22})`;
     ctx.beginPath();
@@ -171,29 +187,29 @@ function drawChartStars(ctx) {
     ctx.fill();
   }
   // a few four-point sparkles
-  const sparkles = [[356, 44], [588, 92], [742, 36], [486, 214], [918, 196]];
+  const sparkles = [[372, 52], [612, 108], [766, 44], [502, 352], [934, 330]];
   ctx.strokeStyle = 'rgba(20,33,61,0.35)';
   ctx.lineWidth = 2;
   for (const [x, y] of sparkles) {
     ctx.beginPath();
-    ctx.moveTo(x - 7, y); ctx.lineTo(x + 7, y);
-    ctx.moveTo(x, y - 7); ctx.lineTo(x, y + 7);
+    ctx.moveTo(x - 8, y); ctx.lineTo(x + 8, y);
+    ctx.moveTo(x, y - 8); ctx.lineTo(x, y + 8);
     ctx.stroke();
   }
 }
 
 export function drawPaperBackground(ctx) {
-  const base = ctx.createLinearGradient(0, 0, 0, 480);
+  const base = ctx.createLinearGradient(0, 0, 0, FRAME_H);
   base.addColorStop(0, '#F7EFDB');
   base.addColorStop(0.55, PALETTE.bone);
   base.addColorStop(1, '#EADFC4');
   ctx.fillStyle = base;
-  ctx.fillRect(0, 0, 1280, 480);
+  ctx.fillRect(0, 0, FRAME_W, FRAME_H);
   drawNebulaWash(ctx);
   // dot grid
   ctx.fillStyle = 'rgba(20,33,61,0.09)';
-  for (let x = 18; x < 1280; x += 36) {
-    for (let y = 18; y < 480; y += 36) {
+  for (let x = 18; x < FRAME_W; x += 36) {
+    for (let y = 18; y < FRAME_H; y += 36) {
       ctx.beginPath();
       ctx.arc(x, y, 1.6, 0, Math.PI * 2);
       ctx.fill();
@@ -201,21 +217,25 @@ export function drawPaperBackground(ctx) {
   }
   drawOrbitArcs(ctx);
   drawChartStars(ctx);
-  // rail panels: slightly deeper tint + inner shadow edge
-  for (const [x, w] of [[0, 150], [1000, 280]]) {
-    ctx.fillStyle = 'rgba(20,33,61,0.045)';
-    ctx.fillRect(x, 0, w, 480);
-  }
+  // rail panels above the tray: slightly deeper tint
+  ctx.fillStyle = 'rgba(20,33,61,0.045)';
+  ctx.fillRect(0, 0, LEFT_RAIL_W, TRAY_Y);
+  ctx.fillRect(RIGHT_RAIL_X, 0, FRAME_W - RIGHT_RAIL_X, TRAY_Y);
+  // hand tray: full-width panel under the arena
+  ctx.fillStyle = 'rgba(20,33,61,0.06)';
+  ctx.fillRect(0, TRAY_Y, FRAME_W, FRAME_H - TRAY_Y);
   ctx.strokeStyle = PALETTE.navy;
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(150, 0); ctx.lineTo(150, 480);
-  ctx.moveTo(1000, 0); ctx.lineTo(1000, 480);
+  ctx.moveTo(LEFT_RAIL_W, 0); ctx.lineTo(LEFT_RAIL_W, TRAY_Y);
+  ctx.moveTo(RIGHT_RAIL_X, 0); ctx.lineTo(RIGHT_RAIL_X, TRAY_Y);
+  ctx.moveTo(0, TRAY_Y); ctx.lineTo(FRAME_W, TRAY_Y);
   ctx.stroke();
   ctx.strokeStyle = 'rgba(255,255,255,0.5)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(153, 0); ctx.lineTo(153, 480);
-  ctx.moveTo(1003, 0); ctx.lineTo(1003, 480);
+  ctx.moveTo(LEFT_RAIL_W + 3, 0); ctx.lineTo(LEFT_RAIL_W + 3, TRAY_Y);
+  ctx.moveTo(RIGHT_RAIL_X + 3, 0); ctx.lineTo(RIGHT_RAIL_X + 3, TRAY_Y);
+  ctx.moveTo(0, TRAY_Y + 3); ctx.lineTo(FRAME_W, TRAY_Y + 3);
   ctx.stroke();
 }

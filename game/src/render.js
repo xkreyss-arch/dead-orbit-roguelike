@@ -22,7 +22,9 @@ export function renderGame(ctx, game) {
   game.hits = [];
   drawPaperBackground(ctx);
   renderBattlefield(ctx, game);
-  renderHand(ctx, game);
+  // hand only in combat: the tray-width hand would otherwise bleed
+  // past the room panel into the deck / action corners
+  if (game.screen === 'combat') renderHand(ctx, game);
   drawDeckAndEnergyRail(ctx, game);
   drawRunMapRail(ctx, game);
   if (game.screen === 'reward') renderRewardChoice(ctx, game);

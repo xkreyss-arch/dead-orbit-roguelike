@@ -1,5 +1,7 @@
-/* styles.css — page layout around the 1280x480 mission-chart canvas.
-   The game itself is drawn on canvas; CSS only frames it. */
+/* styles.css — page layout around the 1280x800 mission-chart canvas.
+   The game itself is drawn on canvas; CSS only frames it. The taller
+   1.6-ratio frame fills a 768x480 judge sheet exactly instead of
+   shrinking into a letterboxed strip. */
 
 * {
   box-sizing: border-box;
@@ -26,9 +28,9 @@ body {
 
 #game {
   display: block;
-  width: min(100vw, calc(100vh * 1280 / 480));
+  width: min(calc(100vw - 16px), calc((100vh - 76px) * 1280 / 800));
   height: auto;
-  aspect-ratio: 1280 / 480;
+  aspect-ratio: 1280 / 800;
   background: #f2ead8;
   border: 4px solid #0b1224;
   border-radius: 6px;
@@ -52,7 +54,7 @@ body {
   letter-spacing: 0.08em;
 }
 
-@media (max-height: 540px) {
+@media (max-height: 620px) {
   .hint {
     display: none;
   }
@@ -63,6 +65,7 @@ body {
   }
 
   #game {
+    width: min(100vw, calc(100vh * 1280 / 800));
     border: none;
     border-radius: 0;
   }

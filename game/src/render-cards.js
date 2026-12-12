@@ -1,9 +1,12 @@
 // render-cards.js — the hand of cards and the left rail of DEAD
 // ORBIT: card frames with rarity-gradient borders, cost orbs, big
-// type icons and effect lines, plus the deck pile, energy pips,
-// hull bar, passive modules and credits. v2 presentation: larger
-// card text, thicker gradient frames, drop shadows and a tinted
-// icon medallion so a card reads at a glance, even shrunk.
+// type icons and effect lines, plus energy pips, hull bar, passive
+// modules, and the deck/discard corner of the hand tray.
+//
+// v3 geometry (1280x800 frame): cards are 184x260 in a full-width
+// bottom tray between the deck corner (left) and the END TURN
+// corner (right), so the name sits on its own full-width line and
+// effect text runs at 21px+ — readable even shrunk to 384px wide.
 
 import { cardDef, describeUpgradedLines } from './cards.js';
 import { effectiveCardCost } from './combat.js';
@@ -14,42 +17,58 @@ import {
   fitFontSize, roundedRectPath, verticalGradient, withDropShadow,
 } from './render-shared.js';
 
-export const CARD_W = 152;
-export const CARD_H = 168;
-export const HAND_Y = 304;
+export const CARD_W = 184;
+export const CARD_H = 260;
+export const HAND_Y = 528;
+const HAND_GAP = 12;
+const HAND_AREA_X = 142;          // right of the deck corner
+const HAND_AREA_W = 968;          // 5 cards at full size, ends at 1110
+const HAND_CX = HAND_AREA_X + HAND_AREA_W / 2; // 626
+
+// Hands larger than five (draw effects) shrink to fit the tray
+// instead of spilling over the deck / END TURN corners.
+export function handCardWidth(handSize) {
+  if (handSize <= 0) return CARD_W;
+  const fit = (HAND_AREA_W - (handSize - 1) * HAND_GAP) / handSize;
+  return Math.min(CARD_W, fit);
+}
 
 export function handCardX(index, handSize) {
-  const total = handSize * CARD_W + (handSize - 1) * 12;
-  return 575 - total / 2 + index * (CARD_W + 12);
+  const w = handCardWidth(handSize);
+  const total = handSize * w + (handSize - 1) * HAND_GAP;
+  return HAND_CX - total / 2 + index * (w + HAND_GAP);
 }
 
 export function renderHand(ctx, game) {
   const { combat } = game;
   if (!combat) return;
+  const w = handCardWidth(combat.hand.length);
+  const h = CARD_H * (w / CARD_W);
   combat.hand.forEach((instance, i) => {
     const x = handCardX(i, combat.hand.length);
-    let y = HAND_Y;
-    if (i === combat.selectedIndex) y -= 22;
-    else if (i === game.hoverCardIndex && game.screen === 'combat') y -= 10;
+    // bottom-aligned in the tray; selected/hovered cards rise
+    let y = HAND_Y + (CARD_H - h);
+    if (i === combat.selectedIndex) y -= 26;
+    else if (i === game.hoverCardIndex && game.screen === 'combat') y -= 12;
     const def = cardDef(instance);
     const unaffordable = def.target !== 'junk' &&
       effectiveCardCost(game, instance) > combat.energy;
-    drawCard(ctx, x, y, CARD_W, CARD_H, instance, {
+    drawCard(ctx, x, y, w, h, instance, {
       selected: i === combat.selectedIndex,
       unaffordable,
       hotkey: i + 1,
       costOverride: effectiveCardCost(game, instance),
     });
     if (game.screen === 'combat') {
-      game.hits.push({ kind: 'card', index: i, x, y, w: CARD_W, h: CARD_H });
+      game.hits.push({ kind: 'card', index: i, x, y, w, h });
     }
   });
-  // snapped cards flying to the discard pile
+  // snapped cards flying to the deck corner of the tray
   for (const snap of combat.snapCards) {
     const t = Math.min(1, snap.age / 0.22);
     const fromX = handCardX(snap.fromIndex, 5);
-    const x = fromX + (8 - fromX) * t;
-    const y = HAND_Y + (150 - HAND_Y) * t;
+    const x = fromX + (16 - fromX) * t;
+    const y = HAND_Y + (540 - HAND_Y) * t;
     ctx.save();
     ctx.globalAlpha = 1 - t * 0.4;
     drawCard(ctx, x, y, CARD_W * (1 - t * 0.55), CARD_H * (1 - t * 0.55),
@@ -70,6 +89,9 @@ const TYPE_COLORS = {
   STATUS: PALETTE.brown,
 };
 
+// Card layout in a 184x260 unit box, scaled by w / CARD_W:
+//   cost orb top-left, type pill top-right, full-width name line,
+//   big icon medallion, divider, effect lines, hotkey badge.
 export function drawCard(ctx, x, y, w, h, instance, opts = {}) {
   const def = cardDef(instance);
   const scale = w / CARD_W;
@@ -79,14 +101,14 @@ export function drawCard(ctx, x, y, w, h, instance, opts = {}) {
   // card body with a real drop shadow (selected cards glow orange)
   if (opts.selected) {
     ctx.shadowColor = 'rgba(255,107,53,0.80)';
-    ctx.shadowBlur = 22;
+    ctx.shadowBlur = 24;
     ctx.shadowOffsetY = 6;
   } else {
     ctx.shadowColor = 'rgba(20,33,61,0.32)';
-    ctx.shadowBlur = 13;
+    ctx.shadowBlur = 14;
     ctx.shadowOffsetY = 6;
   }
-  roundedRectPath(ctx, x, y, w, h, 13 * scale);
+  roundedRectPath(ctx, x, y, w, h, 16 * scale);
   ctx.fillStyle = def.rarity === 'junk'
     ? verticalGradient(ctx, y + h / 2, h / 2, '#EFE6D2', '#DCD0B4')
     : verticalGradient(ctx, y + h / 2, h / 2, '#FFFCF2', '#F3E9D2');
@@ -98,89 +120,101 @@ export function drawCard(ctx, x, y, w, h, instance, opts = {}) {
   const [frameTop, frameBottom] = opts.selected
     ? ['#FF9A5C', '#E04E1A'] : RARITY_GRADIENTS[def.rarity];
   ctx.strokeStyle = verticalGradient(ctx, y + h / 2, h / 2, frameTop, frameBottom);
-  ctx.lineWidth = (opts.selected ? 8 : 7) * scale;
+  ctx.lineWidth = (opts.selected ? 9 : 8) * scale;
   ctx.stroke();
-  roundedRectPath(ctx, x + 7 * scale, y + 7 * scale,
-    w - 14 * scale, h - 14 * scale, 9 * scale);
+  roundedRectPath(ctx, x + 8 * scale, y + 8 * scale,
+    w - 16 * scale, h - 16 * scale, 11 * scale);
   ctx.strokeStyle = 'rgba(20,33,61,0.45)';
   ctx.lineWidth = 1.8 * scale;
   ctx.stroke();
   // top sheen
-  roundedRectPath(ctx, x + 4 * scale, y + 4 * scale, w - 8 * scale, 34 * scale, 10 * scale);
+  roundedRectPath(ctx, x + 5 * scale, y + 5 * scale, w - 10 * scale, 40 * scale, 12 * scale);
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
   ctx.fill();
 
-  // cost orb
+  // cost orb, top-left
   const cost = opts.costOverride !== undefined ? opts.costOverride : def.cost;
-  const orbX = x + 26 * scale;
-  const orbY = y + 26 * scale;
+  const orbX = x + 33 * scale;
+  const orbY = y + 33 * scale;
   withDropShadow(ctx, 7, 3, () => {
     ctx.beginPath();
-    ctx.arc(orbX, orbY, 21 * scale, 0, Math.PI * 2);
+    ctx.arc(orbX, orbY, 25 * scale, 0, Math.PI * 2);
     ctx.fillStyle = opts.unaffordable
-      ? verticalGradient(ctx, orbY, 21 * scale, '#E86A66', '#A82E2B')
-      : verticalGradient(ctx, orbY, 21 * scale, '#19A7B5', '#0A5A63');
+      ? verticalGradient(ctx, orbY, 25 * scale, '#E86A66', '#A82E2B')
+      : verticalGradient(ctx, orbY, 25 * scale, '#19A7B5', '#0A5A63');
     ctx.fill();
   });
   ctx.beginPath();
-  ctx.arc(orbX, orbY, 21 * scale, 0, Math.PI * 2);
+  ctx.arc(orbX, orbY, 25 * scale, 0, Math.PI * 2);
   ctx.strokeStyle = PALETTE.navy;
   ctx.lineWidth = 3.5 * scale;
   ctx.stroke();
-  drawGlossHighlight(ctx, orbX - 7 * scale, orbY - 8 * scale, 7 * scale, 4.5 * scale, 0.5);
+  drawGlossHighlight(ctx, orbX - 8 * scale, orbY - 10 * scale, 8 * scale, 5 * scale, 0.5);
   drawLabel(ctx, def.target === 'junk' ? '–' : String(cost),
-    orbX, orbY + 1 * scale, 27 * scale, '#FFFFFF');
+    orbX, orbY + 1 * scale, 32 * scale, '#FFFFFF');
 
-  // name + type pill (bigger than v1 for the 384px shrink test)
-  const name = def.name + (instance.upgraded ? '+' : '');
-  const nameSize = fitFontSize(ctx, name, w - 76 * scale, 22 * scale);
-  drawLabel(ctx, name, x + w / 2 + 20 * scale, y + 24 * scale, nameSize);
-  const pillW = 92 * scale;
-  roundedRectPath(ctx, x + w / 2 - pillW / 2, y + 40 * scale, pillW, 24 * scale, 12 * scale);
-  ctx.fillStyle = verticalGradient(ctx, y + 52 * scale, 12 * scale,
-    typeColor, typeColor);
+  // type pill, top-right, clear of the cost orb
+  const pillW = 104 * scale;
+  const pillX = x + w - pillW - 14 * scale;
+  const pillY = y + 18 * scale;
+  roundedRectPath(ctx, pillX, pillY, pillW, 30 * scale, 15 * scale);
+  ctx.fillStyle = typeColor;
   ctx.fill();
   ctx.strokeStyle = 'rgba(20,33,61,0.55)';
   ctx.lineWidth = 2 * scale;
   ctx.stroke();
-  drawLabel(ctx, def.type, x + w / 2, y + 53 * scale, 15 * scale, '#FFFFFF');
+  drawLabel(ctx, def.type, pillX + pillW / 2, pillY + 16 * scale, 17 * scale, '#FFFFFF');
+
+  // name on its own full-width line — long names (COUNTERMEASURE)
+  // no longer shrink to fit beside the cost orb
+  const name = def.name + (instance.upgraded ? '+' : '');
+  const nameSize = fitFontSize(ctx, name, w - 24 * scale, 27 * scale);
+  drawLabel(ctx, name, x + w / 2, y + 84 * scale, nameSize);
 
   // big icon on a tinted medallion
-  const iconY = y + 84 * scale;
+  const iconY = y + 136 * scale;
   ctx.beginPath();
-  ctx.arc(x + w / 2, iconY, 26 * scale, 0, Math.PI * 2);
+  ctx.arc(x + w / 2, iconY, 38 * scale, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(20,33,61,0.07)';
   ctx.fill();
   ctx.strokeStyle = 'rgba(20,33,61,0.18)';
   ctx.lineWidth = 2 * scale;
   ctx.stroke();
-  drawCardIcon(ctx, def.icon, x + w / 2, iconY, 27 * scale, typeColor);
+  drawCardIcon(ctx, def.icon, x + w / 2, iconY, 38 * scale, typeColor);
 
-  // effect lines: block is centred in the lower card so 1-, 2- and
+  // divider above the effect text
+  ctx.strokeStyle = 'rgba(20,33,61,0.22)';
+  ctx.lineWidth = 2 * scale;
+  ctx.beginPath();
+  ctx.moveTo(x + 22 * scale, y + 182 * scale);
+  ctx.lineTo(x + w - 22 * scale, y + 182 * scale);
+  ctx.stroke();
+
+  // effect lines: block centred under the divider so 1-, 2- and
   // 3-line cards all fit above the frame, clear of the hotkey badge
   const lines = describeUpgradedLines(instance);
-  const lineSpacing = lines.length >= 3 ? 18.5 : 21;
-  const firstLineY = 134 - ((lines.length - 1) * lineSpacing) / 2;
+  const lineSpacing = 25;
+  const firstLineY = 216 - ((lines.length - 1) * lineSpacing) / 2;
   lines.forEach((line, i) => {
-    const size = fitFontSize(ctx, line, w - 44 * scale, 18.5 * scale);
+    const size = fitFontSize(ctx, line, w - 48 * scale, 21.5 * scale);
     drawLabel(ctx, line, x + w / 2 - 6 * scale,
       y + (firstLineY + i * lineSpacing) * scale, size);
   });
 
   if (opts.hotkey) {
     ctx.beginPath();
-    ctx.arc(x + w - 17 * scale, y + h - 17 * scale, 12.5 * scale, 0, Math.PI * 2);
-    ctx.fillStyle = verticalGradient(ctx, y + h - 18 * scale, 14 * scale,
+    ctx.arc(x + w - 19 * scale, y + h - 19 * scale, 13.5 * scale, 0, Math.PI * 2);
+    ctx.fillStyle = verticalGradient(ctx, y + h - 20 * scale, 15 * scale,
       '#2A3A5E', PALETTE.navy);
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.65)';
     ctx.lineWidth = 1.8 * scale;
     ctx.stroke();
-    drawLabel(ctx, String(opts.hotkey), x + w - 17 * scale,
-      y + h - 16 * scale, 15 * scale, '#FFFFFF');
+    drawLabel(ctx, String(opts.hotkey), x + w - 19 * scale,
+      y + h - 18 * scale, 16 * scale, '#FFFFFF');
   }
   if (opts.unaffordable) {
-    roundedRectPath(ctx, x, y, w, h, 13 * scale);
+    roundedRectPath(ctx, x, y, w, h, 16 * scale);
     ctx.fillStyle = 'rgba(120,120,120,0.32)';
     ctx.fill();
   }
@@ -330,20 +364,89 @@ export function drawCardIcon(ctx, icon, x, y, s, color) {
   ctx.restore();
 }
 
-// --- Left rail: deck, discard, energy, hull, modules --------------------
+// --- Left rail (above the tray): title, energy, hull, modules -----------
 
 export function drawDeckAndEnergyRail(ctx, game) {
   const { run, combat } = game;
-  drawLabel(ctx, 'DEAD', 75, 25, 29, PALETTE.navy);
-  drawLabel(ctx, 'ORBIT', 75, 55, 29, PALETTE.orange);
+  const cx = 78; // left rail centre (rail is 0-156)
+  drawLabel(ctx, 'DEAD', cx, 42, 36, PALETTE.navy);
+  drawLabel(ctx, 'ORBIT', cx, 84, 36, PALETTE.orange);
 
+  // energy: big fraction + glossy pips, spread down the taller rail
+  const energy = combat ? combat.energy : 3;
+  const maxEnergy = combat ? combat.maxEnergy : 3;
+  drawLabel(ctx, 'ENERGY', cx, 150, 20);
+  drawLabel(ctx, `${energy}/${maxEnergy}`, cx, 198, 48, PALETTE.teal);
+  const pipCount = Math.max(maxEnergy, energy);
+  for (let i = 0; i < pipCount; i++) {
+    const px = cx + (i - (pipCount - 1) / 2) * 44;
+    ctx.beginPath();
+    ctx.arc(px, 248, 18, 0, Math.PI * 2);
+    ctx.fillStyle = i < energy
+      ? verticalGradient(ctx, 248, 18, '#19A7B5', '#0A5A63')
+      : 'rgba(20,33,61,0.08)';
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.navy;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    if (i < energy) drawGlossHighlight(ctx, px - 6, 241, 7, 4.5, 0.55);
+  }
+
+  // hull bar, thicker with a gradient fill
+  drawLabel(ctx, `HULL ${run.hull}/${run.maxHull}`, cx, 308, 23,
+    run.hull <= 12 ? PALETTE.red : PALETTE.navy);
+  roundedRectPath(ctx, 14, 326, 128, 26, 13);
+  ctx.fillStyle = 'rgba(20,33,61,0.15)';
+  ctx.fill();
+  const frac = Math.max(0, run.hull / run.maxHull);
+  if (frac > 0) {
+    roundedRectPath(ctx, 14, 326, Math.max(26, 128 * frac), 26, 13);
+    ctx.fillStyle = frac > 0.3
+      ? verticalGradient(ctx, 339, 13, '#19A7B5', '#0A5A63')
+      : verticalGradient(ctx, 339, 13, '#E86A66', '#A82E2B');
+    ctx.fill();
+  }
+  ctx.strokeStyle = PALETTE.navy;
+  ctx.lineWidth = 3;
+  roundedRectPath(ctx, 14, 326, 128, 26, 13);
+  ctx.stroke();
+
+  // passive modules: labelled 2x2 tile grid in the rail's lower half
+  const twoRows = run.modules.length > 2;
+  drawLabel(ctx, 'MODULES', cx, twoRows ? 388 : 414, 17, PALETTE.gray);
+  if (run.modules.length > 0) {
+    run.modules.slice(0, 4).forEach((moduleId, i) => {
+      const mx = cx + (i % 2 === 0 ? -31 : 31);
+      const my = (twoRows ? 428 : 458) + Math.floor(i / 2) * 54;
+      withDropShadow(ctx, 5, 3, () => {
+        roundedRectPath(ctx, mx - 21, my - 21, 42, 42, 10);
+        ctx.fillStyle = verticalGradient(ctx, my, 21, '#F5CD6B', '#D9A62E');
+        ctx.fill();
+      });
+      roundedRectPath(ctx, mx - 21, my - 21, 42, 42, 10);
+      ctx.strokeStyle = PALETTE.navy;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      drawCardIcon(ctx, MODULE_LIBRARY[moduleId].icon, mx, my, 15, PALETTE.navy);
+    });
+  } else {
+    drawLabel(ctx, 'NONE YET', cx, 458, 16, PALETTE.gray);
+  }
+
+  drawDeckCorner(ctx, game);
+}
+
+// --- Deck corner of the hand tray (bottom-left) --------------------------
+
+function drawDeckCorner(ctx, game) {
+  const { run, combat } = game;
   const deckCount = combat ? combat.drawPile.length : run.deck.length;
   const discardCount = combat ? combat.discardPile.length : 0;
   // deck pile: stacked card backs with a shaded top card
   for (let i = 2; i >= 0; i--) {
-    roundedRectPath(ctx, 38 + i * 4, 78 - i * 4, 68, 86, 8);
+    roundedRectPath(ctx, 24 + i * 5, 540 - i * 5, 84, 112, 10);
     ctx.fillStyle = i === 0
-      ? verticalGradient(ctx, 121, 43, '#2A3A5E', PALETTE.navy)
+      ? verticalGradient(ctx, 596, 56, '#2A3A5E', PALETTE.navy)
       : '#3A4A70';
     ctx.fill();
     ctx.strokeStyle = PALETTE.navy;
@@ -351,83 +454,14 @@ export function drawDeckAndEnergyRail(ctx, game) {
     ctx.stroke();
   }
   ctx.strokeStyle = PALETTE.mustard;
-  ctx.lineWidth = 3.5;
+  ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.ellipse(72, 121, 25, 11.5, -0.5, 0, Math.PI * 2);
+  ctx.ellipse(66, 596, 30, 14, -0.5, 0, Math.PI * 2);
   ctx.stroke();
   ctx.fillStyle = PALETTE.orange;
-  ctx.beginPath(); ctx.arc(72, 121, 7.5, 0, Math.PI * 2); ctx.fill();
-  drawGlossHighlight(ctx, 52, 92, 16, 7, 0.22);
-  drawLabel(ctx, `DECK ${deckCount}`, 75, 183, 23);
-  drawLabel(ctx, `DISCARD ${discardCount}`, 75, 208, 17, PALETTE.gray);
-
-  // energy: big fraction + glossy pips
-  const energy = combat ? combat.energy : 3;
-  const maxEnergy = combat ? combat.maxEnergy : 3;
-  drawLabel(ctx, 'ENERGY', 75, 238, 18);
-  drawLabel(ctx, `${energy}/${maxEnergy}`, 75, 269, 38, PALETTE.teal);
-  const pipCount = Math.max(maxEnergy, energy);
-  for (let i = 0; i < pipCount; i++) {
-    const px = 75 + (i - (pipCount - 1) / 2) * 37;
-    ctx.beginPath();
-    ctx.arc(px, 303, 15, 0, Math.PI * 2);
-    ctx.fillStyle = i < energy
-      ? verticalGradient(ctx, 303, 15, '#19A7B5', '#0A5A63')
-      : 'rgba(20,33,61,0.08)';
-    ctx.fill();
-    ctx.strokeStyle = PALETTE.navy;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    if (i < energy) drawGlossHighlight(ctx, px - 5, 297, 6, 4, 0.55);
-  }
-
-  // hull bar, thicker with a gradient fill
-  drawLabel(ctx, `HULL ${run.hull}/${run.maxHull}`, 75, 338, 20,
-    run.hull <= 12 ? PALETTE.red : PALETTE.navy);
-  roundedRectPath(ctx, 15, 352, 120, 20, 10);
-  ctx.fillStyle = 'rgba(20,33,61,0.15)';
-  ctx.fill();
-  const frac = Math.max(0, run.hull / run.maxHull);
-  if (frac > 0) {
-    roundedRectPath(ctx, 15, 352, Math.max(20, 120 * frac), 20, 10);
-    ctx.fillStyle = frac > 0.3
-      ? verticalGradient(ctx, 362, 10, '#19A7B5', '#0A5A63')
-      : verticalGradient(ctx, 362, 10, '#E86A66', '#A82E2B');
-    ctx.fill();
-  }
-  ctx.strokeStyle = PALETTE.navy;
-  ctx.lineWidth = 3;
-  roundedRectPath(ctx, 15, 352, 120, 20, 10);
-  ctx.stroke();
-
-  // passive modules
-  if (run.modules.length > 0) {
-    run.modules.slice(0, 4).forEach((moduleId, i) => {
-      const mx = 33 + i * 37;
-      withDropShadow(ctx, 5, 3, () => {
-        roundedRectPath(ctx, mx - 16, 383, 32, 32, 8);
-        ctx.fillStyle = verticalGradient(ctx, 399, 16, '#F5CD6B', '#D9A62E');
-        ctx.fill();
-      });
-      roundedRectPath(ctx, mx - 16, 383, 32, 32, 8);
-      ctx.strokeStyle = PALETTE.navy;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      drawCardIcon(ctx, MODULE_LIBRARY[moduleId].icon, mx, 399, 12, PALETTE.navy);
-    });
-  } else {
-    drawLabel(ctx, 'NO MODULES', 75, 399, 14, PALETTE.gray);
-  }
-
-  // credits + mute hint
-  ctx.beginPath();
-  ctx.arc(42, 435, 12, 0, Math.PI * 2);
-  ctx.fillStyle = verticalGradient(ctx, 435, 12, '#F5CD6B', '#D9A62E');
-  ctx.fill();
-  ctx.strokeStyle = PALETTE.navy;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  drawGlossHighlight(ctx, 38, 430, 5, 3.5, 0.6);
-  drawLabel(ctx, String(run.credits), 61, 436, 23, PALETTE.navy, 'left');
-  drawLabel(ctx, isMuted() ? 'M: UNMUTE' : 'M: MUTE', 75, 463, 13, PALETTE.gray);
+  ctx.beginPath(); ctx.arc(66, 596, 9, 0, Math.PI * 2); ctx.fill();
+  drawGlossHighlight(ctx, 44, 562, 19, 8, 0.22);
+  drawLabel(ctx, `DECK ${deckCount}`, 66, 682, 26);
+  drawLabel(ctx, `DISCARD ${discardCount}`, 66, 720, 20, PALETTE.gray);
+  drawLabel(ctx, isMuted() ? 'M: UNMUTE' : 'M: MUTE', 66, 760, 14, PALETTE.gray);
 }

@@ -40,9 +40,9 @@ export function startNewRun(seed = (Date.now() % 2147483647)) {
 }
 
 export function resizeCanvasToFit() {
-  const scale = Math.min(window.innerWidth / 1280, window.innerHeight / 480);
+  const scale = Math.min(window.innerWidth / 1280, window.innerHeight / 800);
   canvas.style.width = `${Math.floor(1280 * scale)}px`;
-  canvas.style.height = `${Math.floor(480 * scale)}px`;
+  canvas.style.height = `${Math.floor(800 * scale)}px`;
 }
 
 // --- Deterministic screenshot presets ------------------------------------
@@ -100,7 +100,7 @@ function loadCoverPreset() {
   game.combat.selectedIndex = 1; // SIDESTEP raised, dashed line to lane A
   game.combat.targetLane = 0;
   game.combat.floaters = [
-    { x: 696, y: 148, text: '-14', color: '#FF6B35', size: 46, age: 0 },
+    { x: 618, y: 262, text: '-14', color: '#FF6B35', size: 54, age: 0 },
   ];
   game.screen = 'combat';
 }
@@ -143,7 +143,7 @@ function loadFinalCorePreset() {
   game.combat.selectedIndex = 1; // RAIL LANCE aimed at the Core
   game.combat.targetEnemyUid = core.uid;
   game.combat.floaters = [
-    { x: 598, y: 148, text: '-12', color: '#FF6B35', size: 46, age: 0 },
+    { x: 598, y: 262, text: '-12', color: '#FF6B35', size: 54, age: 0 },
   ];
   game.screen = 'combat';
 }

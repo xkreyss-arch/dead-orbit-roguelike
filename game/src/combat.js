@@ -75,8 +75,8 @@ export function canPlayCard(game, index) {
 
 export function gainBlock(game, amount) {
   game.combat.block += amount;
-  addFloater(game.combat, PLAYER_X, LANE_Y[game.combat.lane] - 44,
-    `+${amount} BLOCK`, '#0E7C86', 24);
+  addFloater(game.combat, PLAYER_X, LANE_Y[game.combat.lane] - 72,
+    `+${amount} BLOCK`, '#0E7C86', 28);
   playShieldSound();
 }
 
@@ -94,7 +94,7 @@ export function applyDamageToEnemy(game, enemy, amount) {
   enemy.flash = 0.18;
   enemy.shake = 0.25;
   addFloater(game.combat, ENEMY_X, LANE_Y[enemy.lane] - 6,
-    blocked > 0 && dealt === 0 ? 'BLOCKED' : `-${dealt}`, '#FF6B35', 42);
+    blocked > 0 && dealt === 0 ? 'BLOCKED' : `-${dealt}`, '#FF6B35', 48);
   playHitSound(dealt >= 10);
   if (enemy.hp <= 0) {
     killEnemy(game, enemy);
@@ -111,8 +111,8 @@ function killEnemy(game, enemy) {
   const salvage = 6 + Math.floor(run.rng() * 8) +
     (run.modules.includes('salvageArm') ? 10 : 0);
   run.credits += salvage;
-  addFloater(combat, ENEMY_X, LANE_Y[enemy.lane] + 34,
-    `+${salvage} CR`, '#B8860B', 24);
+  addFloater(combat, ENEMY_X, LANE_Y[enemy.lane] + 58,
+    `+${salvage} CR`, '#B8860B', 28);
   if (enemy.kind === 'splitter') {
     const freeLanes = [0, 1, 2].filter((l) => l !== enemy.lane);
     for (const lane of freeLanes) {
@@ -133,7 +133,7 @@ export function applyDamageToPlayer(game, amount) {
   run.stats.damageTaken += dealt;
   if (dealt > 0) combat.shake = 0.3;
   addFloater(combat, PLAYER_X, LANE_Y[combat.lane] - 6,
-    dealt === 0 ? 'BLOCKED' : `-${dealt} HULL`, '#D64541', 38);
+    dealt === 0 ? 'BLOCKED' : `-${dealt} HULL`, '#D64541', 44);
   playHitSound(dealt >= 10);
   return dealt;
 }
@@ -218,7 +218,7 @@ function resolveCardEffect(game, instance, target) {
     case 'emp':
       target.intent = { kind: 'stunned', lane: null, amount: 0, label: 'EMP · STUNNED' };
       target.pendingHit = null;
-      addFloater(combat, ENEMY_X, LANE_Y[target.lane] - 6, 'STUNNED', '#0E7C86', 30);
+      addFloater(combat, ENEMY_X, LANE_Y[target.lane] - 6, 'STUNNED', '#0E7C86', 34);
       playShieldSound();
       break;
     case 'countermeasure': {
@@ -229,11 +229,11 @@ function resolveCardEffect(game, instance, target) {
     }
     case 'overcharge':
       combat.energy += 1;
-      addFloater(combat, PLAYER_X, LANE_Y[combat.lane] - 44, '+1 ENERGY', '#0E7C86', 26);
+      addFloater(combat, PLAYER_X, LANE_Y[combat.lane] - 72, '+1 ENERGY', '#0E7C86', 30);
       break;
     case 'repairFoam':
       run.hull = Math.min(run.maxHull, run.hull + 6 + bonus);
-      addFloater(combat, PLAYER_X, LANE_Y[combat.lane] - 44, '+6 HULL', '#0E7C86', 26);
+      addFloater(combat, PLAYER_X, LANE_Y[combat.lane] - 72, '+6 HULL', '#0E7C86', 30);
       playShieldSound();
       break;
     case 'salvage': {
@@ -285,7 +285,7 @@ export function resolveEnemyIntent(game, enemy) {
       if (intent.lane === combat.lane) {
         applyDamageToPlayer(game, intent.amount);
       } else {
-        addFloater(combat, PLAYER_X, LANE_Y[intent.lane] - 6, 'MISS', '#14213D', 30);
+        addFloater(combat, PLAYER_X, LANE_Y[intent.lane] - 6, 'MISS', '#14213D', 34);
       }
       if (intent.kind === 'ram') enemy.lane = combat.lane;
       break;
@@ -293,13 +293,13 @@ export function resolveEnemyIntent(game, enemy) {
       applyDamageToPlayer(game, intent.amount);
       break;
     case 'charge':
-      addFloater(combat, ENEMY_X, LANE_Y[enemy.lane] - 6, 'CHARGING…', '#D64541', 26);
+      addFloater(combat, ENEMY_X, LANE_Y[enemy.lane] - 6, 'CHARGING…', '#D64541', 30);
       break;
     case 'shield': {
       const ally = combat.enemies.find((e) => e.uid === intent.targetUid && !e.dead) || enemy;
       ally.block += intent.amount;
       addFloater(combat, ENEMY_X, LANE_Y[ally.lane] - 6,
-        `+${intent.amount} SHIELD`, '#0E7C86', 26);
+        `+${intent.amount} SHIELD`, '#0E7C86', 30);
       playShieldSound();
       break;
     }
